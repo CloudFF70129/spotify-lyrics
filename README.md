@@ -18,10 +18,9 @@
 
 `spotify-lyrics` is a single-instance Wayland overlay built for Arch Linux tiling setups. It listens to your active music player over MPRIS D-Bus, fetches synced lyrics from [LRCLIB](https://lrclib.net), and renders a smooth, non-intrusive floating card anchored to the top of your screen without ever stealing keyboard focus.
 
-> **Showcase**
->
-> _Add a screenshot or screen recording here once uploaded to your repository (e.g. `assets/preview.png`)._
-> <!-- ![spotify-lyrics preview](assets/preview.png) -->
+<div align="center">
+  <img src="assets/preview.png" alt="spotify-lyrics preview" width="600" />
+</div>
 
 ## Table of contents
 
