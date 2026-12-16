@@ -13,7 +13,7 @@ import urllib.parse
 import urllib.request
 from bisect import bisect_right
 from pathlib import Path
-
+os.environ.setdefault("GSK_RENDERER", "ngl")
 
 def _load_layer_shell():
     """Preload libgtk4-layer-shell globally before GTK pulls in libwayland-client."""
