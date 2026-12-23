@@ -16,6 +16,7 @@ from bisect import bisect_right
 from pathlib import Path
 os.environ.setdefault("GSK_RENDERER", "ngl")
 
+
 def _load_layer_shell():
     """Preload libgtk4-layer-shell globally before GTK pulls in libwayland-client."""
     for soname in ("libgtk4-layer-shell.so.0", "libgtk4-layer-shell.so"):
@@ -355,6 +356,7 @@ class Player:
         self._snap = False
         self._poll_id = 0
         self._notified = False
+        self._last_raw_pos = None
 
         self.bus.signal_subscribe(
             "org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged",
@@ -388,6 +390,7 @@ class Player:
                 self._poll_id += 1
                 self.pending = False
                 self._repoll = False
+                self._last_raw_pos = None
                 self._set_track(None)
             elif name == self.name:
                 self.owner = new_owner
@@ -438,6 +441,7 @@ class Player:
         if not self.name:
             self.name, self.owner = self._find()
             if not self.name:
+                self._last_raw_pos = None
                 self._set_track(None)
                 return
 
@@ -465,6 +469,7 @@ class Player:
             self.name = None
             self.owner = None
             self.playing = False
+            self._last_raw_pos = None
             self._set_track(None)
             return
 
@@ -491,16 +496,37 @@ class Player:
         playing = props.get("PlaybackStatus") == "Playing"
         rate = props.get("Rate") or 1.0
         self.rate = rate if rate > 0 else 1.0
-        position = (props.get("Position") or 0) / 1e6
-        if playing:
-            position += ((now - sent) / 2) * self.rate
 
         changed = self._key(track) != self._key(self.track)
+        raw_pos = props.get("Position")
 
-        # Smooth minor MPRIS position jitter unless seeking or switching tracks.
-        drift = position - self.position()
-        if not changed and not snap and playing and self.playing and abs(drift) < 0.3:
-            position = self.position() + drift * 0.15
+        if changed:
+            self._last_raw_pos = None
+
+        if raw_pos is None:
+            position = 0.0 if changed else self.position()
+        else:
+            position = raw_pos / 1e6
+            if playing:
+                position += ((now - sent) / 2) * self.rate
+
+            # Si el reproductor repite la misma posición (p. ej. 0 o saltos cada 1s)
+            # mientras sigue reproduciendo, seguir interpolando con el reloj local.
+            stale_pos = (
+                not changed
+                and not snap
+                and playing
+                and self.playing
+                and raw_pos == self._last_raw_pos
+            )
+            if stale_pos:
+                position = self.position()
+            else:
+                drift = position - self.position()
+                if not changed and not snap and playing and self.playing and abs(drift) < 0.3:
+                    position = self.position() + drift * 0.15
+
+            self._last_raw_pos = raw_pos
 
         self.anchor_pos = position
         self.anchor_time = now
